@@ -1,6 +1,6 @@
 # Lab Sonic — SONiC BGP EVPN-VXLAN (NVIDIA Air)
 
-![Lab Sonic Topology](./documentation/topology.svg)
+![Lab Sonic Topology](./documentation/topology.html)
 
 ## Introduction
 
