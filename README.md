@@ -169,3 +169,8 @@ show vxlan remotevtep
 show mac
 show runningconfiguration bgp
 ```
+## Credits
+
+This lab is adapted from the NVIDIA Cumulus Consulting SONiC EVPN-VXLAN demo repository:
+
+- NVIDIA — [cumulus-consulting/goldenturtle/sonic-demo-evpn-vxlan](https://gitlab.com/cumulus-consulting/goldenturtle/sonic-demo-evpn-vxlan/-/tree/main)
