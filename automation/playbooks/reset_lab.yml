@@ -1,0 +1,7 @@
+---
+# Resets both SONiC switches and Ubuntu servers back to a fresh baseline.
+- name: Reset SONiC switches
+  ansible.builtin.import_playbook: reset_sonic.yml
+
+- name: Reset Ubuntu servers
+  ansible.builtin.import_playbook: reset_servers.yml

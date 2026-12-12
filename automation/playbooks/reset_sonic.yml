@@ -1,0 +1,58 @@
+---
+# Removes user-created configuration on the SONiC switches for a fresh start.
+- hosts: spine leaf
+  vars:
+    ansible_user: admin
+    ansible_ssh_pass: YourPaSsWoRd
+  become: true
+  gather_facts: false
+  tasks:
+  # Remove ConfigDB.
+  - name: Remove ConfigDB.json
+    ansible.builtin.file:
+      path: /etc/sonic/config_db.json
+      state: absent
+    notify: Reboot system
+
+  # Remove FRR BGP configuration (split, if left over).
+  - name: Remove FRR BGP configuration (split)
+    ansible.builtin.file:
+      path: /etc/sonic/frr/bgpd.conf
+      state: absent
+    notify: Reboot system
+
+  # Remove FRR BGP configuration (split-unified).
+  - name: Remove FRR BGP configuration (split-unified)
+    ansible.builtin.file:
+      path: /etc/sonic/frr/frr.conf
+      state: absent
+    notify: Reboot system
+
+  # Restore default ebtables.filter if disabled by configure_sonic.yml.
+  - name: Check disabled ebtables.filter
+    ansible.builtin.stat:
+      path: /etc/ebtables.filter.disabled
+    register: ebtables_disabled_stat
+
+  - name: Restore default ebtables.filter
+    ansible.builtin.command: mv /etc/ebtables.filter.disabled /etc/ebtables.filter
+    when: ebtables_disabled_stat.stat.exists
+    notify: Reboot system
+
+  handlers:
+  # Reboot system.
+  - name: Reboot system
+    ansible.builtin.shell: sleep 2 && reboot
+    async: 1
+    poll: 0
+    ignore_errors: true
+    listen: "Reboot system"
+
+  # Give system time to come back online.
+  - name: Wait for system to come back online
+    ansible.builtin.wait_for_connection:
+      connect_timeout: 60
+      sleep: 5
+      delay: 5
+      timeout: 300
+    listen: "Reboot system"

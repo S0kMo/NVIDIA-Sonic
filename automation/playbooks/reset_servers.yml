@@ -1,0 +1,54 @@
+---
+# Resets Ubuntu server data-plane and loopback alias config while preserving OOB DHCP on eth0.
+- hosts: server
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_pass: nvidia
+  become: true
+  gather_facts: false
+  tasks:
+  - name: Flush data-plane and loopback alias addresses
+    ansible.builtin.shell: |
+      ip addr flush dev eth1 2>/dev/null || true
+      ip addr flush label lo:10 2>/dev/null || true
+    args:
+      executable: /bin/bash
+    changed_when: false
+
+  - name: Check if ifupdown interfaces file exists
+    ansible.builtin.stat:
+      path: /etc/network/interfaces
+    register: ifupdown_file
+
+  - name: Reset /etc/network/interfaces to OOB DHCP baseline
+    ansible.builtin.copy:
+      dest: /etc/network/interfaces
+      content: |
+        # The loopback network interface
+        auto lo
+        iface lo inet loopback
+
+        # The OOB network interface
+        auto eth0
+        iface eth0 inet dhcp
+      owner: root
+      group: root
+      mode: "0644"
+    when: ifupdown_file.stat.exists
+    notify: Reboot system
+
+  handlers:
+  - name: Reboot system
+    ansible.builtin.shell: sleep 2 && shutdown -r now "Ansible reset reboot triggered"
+    async: 1
+    poll: 0
+    ignore_errors: true
+    listen: "Reboot system"
+
+  - name: Wait for system to come back online
+    ansible.builtin.wait_for_connection:
+      connect_timeout: 60
+      sleep: 5
+      delay: 5
+      timeout: 300
+    listen: "Reboot system"

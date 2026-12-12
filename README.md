@@ -2,12 +2,15 @@
 
 ![Lab Sonic Topology](./documentation/topology.svg)
 
-This repository contains a streamlined **SONiC BGP EVPN-VXLAN** L2-stretch lab built for **NVIDIA Air** (`sonic-vs-202305` + `generic/ubuntu2404`).
+## Introduction
+
+**Lab Sonic** is a streamlined **SONiC BGP EVPN-VXLAN** Layer-2 stretch lab built for **NVIDIA Air** (`sonic-vs-202305` + `generic/ubuntu2404`). It models a 2-spine, 3-leaf, 6-server Clos fabric designed for testing and demonstrating VXLAN overlay bridging without legacy setup clutter:
 
 - **Underlay**: Numbered `/31` eBGP IPv4 unicast (`AS 65199` on spines, `AS 65101`–`65103` on leaves) advertising `/32` `Loopback0` VTEP addresses.
 - **Overlay**: eBGP `L2VPN EVPN` (`advertise-all-vni`) with VXLAN encapsulation (`vtep` source on `Loopback0`).
 - **Scope**: Layer-2 VXLAN stretch across VLAN 10 (`VNI 10`, `172.16.10.0/24`) and VLAN 20 (`VNI 20`, `172.16.20.0/24`). Inter-VLAN L3 routing is intentionally disabled.
 - **SONiC Mode**: `split-unified` (`/etc/sonic/config_db.json` + `/etc/sonic/frr/frr.conf`).
+- **OOB Management**: All switches and servers remain reachable on `eth0` via DHCP from `oob-mgmt-switch`, allowing automated provisioning and clean bare-bone resets from `oob-mgmt-server`.
 
 ---
 
@@ -97,12 +100,50 @@ Lab Sonic/
    ansible-playbook playbooks/configure_sonic.yml
    ansible-playbook playbooks/configure_servers.yml
    ```
-4. **Reset for a fresh start**:
-   ```bash
-   cd automation
-   ansible-playbook playbooks/reset_lab.yml
-   ```
-   You can also reset only switches (`playbooks/reset_sonic.yml`) or only servers (`playbooks/reset_servers.yml`), then re-run `playbooks/provision_lab.yml`.
+
+---
+
+## Resetting to Bare-Bone State (Fresh Start)
+
+Before configuring the fabric from scratch or re-running provisioning after an experiment, reset the lab back to a clean baseline while preserving `eth0` OOB DHCP access:
+
+### Reset Everything via Ansible
+
+Run from `oob-mgmt-server` inside `automation/`:
+
+```bash
+cd automation
+ansible-playbook playbooks/reset_lab.yml
+```
+
+This runs both switch and server reset playbooks, reboots every node where configuration files were removed or restored, and waits for SSH to come back online:
+
+- **SONiC Switches (`playbooks/reset_sonic.yml`)**:
+  - Deletes `/etc/sonic/config_db.json`, `/etc/sonic/frr/frr.conf`, and `/etc/sonic/frr/bgpd.conf` (if present).
+  - Restores `/etc/ebtables.filter.disabled` back to `/etc/ebtables.filter` if disabled by provisioning.
+  - Reboots each switch so SONiC boots cleanly with default factory/OOB state.
+- **Ubuntu Servers (`playbooks/reset_servers.yml`)**:
+  - Flushes data-plane and loopback alias addresses (`eth1` and `lo:10`).
+  - Resets `/etc/network/interfaces` (if present) back to `lo` + `eth0 inet dhcp`.
+  - Reboots each server while keeping OOB management intact.
+
+### Reset Switches or Servers Individually
+
+```bash
+cd automation
+
+# Reset SONiC spines & leaves only
+ansible-playbook playbooks/reset_sonic.yml
+
+# Reset Ubuntu servers only
+ansible-playbook playbooks/reset_servers.yml
+```
+
+Once the reset finishes and all nodes are back online, the lab is at a bare-bone baseline ready for manual configuration or automated deployment:
+
+```bash
+ansible-playbook playbooks/provision_lab.yml
+```
 
 ---
 

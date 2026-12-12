@@ -1,0 +1,7 @@
+---
+# Provisions the entire SONiC EVPN-VXLAN lab (switches and servers).
+- name: Configure SONiC switches
+  ansible.builtin.import_playbook: configure_sonic.yml
+
+- name: Configure Ubuntu servers
+  ansible.builtin.import_playbook: configure_servers.yml
